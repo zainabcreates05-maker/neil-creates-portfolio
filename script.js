@@ -2,10 +2,7 @@
 document.addEventListener("DOMContentLoaded", async () => {
     const gallery = document.getElementById("work-gallery");
 
-    if (!gallery) {
-        console.error("Gallery not found");
-        return;
-    }
+    if (!gallery) return;
 
     try {
         const response = await fetch("./videos.json");
@@ -14,11 +11,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             throw new Error("Could not load videos.json");
         }
 
-        let videos = await response.json();
-
-        if (!Array.isArray(videos)) {
-            videos = [videos];
-        }
+        const videos = await response.json();
 
         const collections = [
             { name: "NAVTARA", match: name => name.includes("navtara") },
@@ -31,32 +24,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             { name: "SELECTED WORK", match: () => true }
         ];
 
-        const observer = new IntersectionObserver(entries => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const video = entry.target;
-
-                    if (video.dataset.src) {
-                        video.src = video.dataset.src;
-                        video.load();
-                        delete video.dataset.src;
-                    }
-
-                    observer.unobserve(video);
-                }
-            });
-        }, { rootMargin: "300px" });
-
         const groupedVideos = {};
 
         videos.forEach(file => {
             const filename = file.Name || file.name;
-            if (
-    filename === "Shalini passi 02_2.mp4" ||
-    filename === "NAVTARA FINAL 3.mp4"
-) return;
 
-            if (!filename || !/\.(mp4|webm|ogg)$/i.test(filename)) return;
+            if (!filename || !file.YouTubeId) return;
 
             const lowerName = filename.toLowerCase();
             const collection = collections.find(group => group.match(lowerName));
@@ -66,13 +39,13 @@ document.addEventListener("DOMContentLoaded", async () => {
                 groupedVideos[groupName] = [];
             }
 
-            groupedVideos[groupName].push(filename);
+            groupedVideos[groupName].push(file);
         });
 
         collections.forEach(collection => {
-            const filenames = groupedVideos[collection.name];
+            const items = groupedVideos[collection.name];
 
-            if (!filenames || filenames.length === 0) return;
+            if (!items || items.length === 0) return;
 
             const section = document.createElement("section");
             section.className = "project-collection";
@@ -88,26 +61,22 @@ document.addEventListener("DOMContentLoaded", async () => {
             section.appendChild(grid);
             gallery.appendChild(section);
 
-            filenames.forEach(filename => {
+            items.forEach(file => {
                 const card = document.createElement("div");
                 card.className = "video-card";
 
-                const video = document.createElement("video");
-                video.dataset.src = "./assets/videos/" + encodeURIComponent(filename);
-                video.controls = true;
-                video.preload = "none";
-                video.playsInline = true;
+                const player = document.createElement("iframe");
+                player.src = "https://www.youtube.com/embed/" + encodeURIComponent(file.YouTubeId);
+                player.title = file.Name || "Neil Creates video";
+                player.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+                player.allowFullscreen = true;
+                player.style.width = "100%";
+                player.style.aspectRatio = "16 / 9";
+                player.style.border = "0";
+                player.loading = "lazy";
 
-                card.appendChild(video);
+                card.appendChild(player);
                 grid.appendChild(card);
-
-              video.addEventListener("loadedmetadata", () => {
-    card.classList.add(
-        video.videoHeight > video.videoWidth ? "portrait" : "landscape"
-    );
-});
-
-                observer.observe(video);
             });
         });
 
